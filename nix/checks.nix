@@ -58,4 +58,11 @@ in
     "worktree"
   ];
   installs-selected-rules = expectRules "selected" { rules = selected; } selected;
+
+  readme-lists-every-rule = pkgs.runCommand "obayemi-claude-rules-readme" { } ''
+    for rule in ${toString (import ./rules.nix pkgs.lib)}; do
+      grep -q "^- =$rule= :: " ${../README.org} || { echo "README.org misses $rule"; exit 1; }
+    done
+    touch $out
+  '';
 }
