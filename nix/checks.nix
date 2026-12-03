@@ -4,61 +4,66 @@
   module,
 }:
 let
-  rulesDir =
+  homeFiles =
     config:
-    "${
-      (home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-        modules = [
-          module
-          {
-            home = {
-              username = "test";
-              homeDirectory = "/home/test";
-              stateVersion = "25.11";
-            };
-            programs.obayemi-claude-rules = config;
-          }
-        ];
-      }).activationPackage
-    }/home-files/.claude/rules";
+    (home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      modules = [
+        module
+        {
+          home = {
+            username = "test";
+            homeDirectory = "/home/test";
+            stateVersion = "25.11";
+          };
+          programs.obayemi-claude-rules = config;
+        }
+      ];
+    }).activationPackage;
 
   expectRules =
-    name: config: expected:
+    name:
+    { config, expected }:
+    let
+      rulesDir = "${homeFiles config}/home-files/.claude/rules";
+    in
     pkgs.runCommand "obayemi-claude-rules-${name}" { } ''
-      diff <(ls ${rulesDir config}) <(printf '%s\n' ${toString expected})
+      diff <(ls ${rulesDir}) <(printf '%s.md\n' ${toString expected})
       for rule in ${toString expected}; do
-        diff ${rulesDir config}/$rule ${../.}/$rule
+        diff ${rulesDir}/$rule.md ${../.}/$rule.md
       done
       touch $out
     '';
 in
-{
-  installs-every-rule = expectRules "all" { enable = true; } [
-    "challenge.md"
-    "comments.md"
-    "commit.md"
-    "quality.md"
-    "review-and-refinement.md"
-    "scripts.md"
-    "testing.md"
-    "understanding.md"
-    "vcs.md"
-    "workflows.md"
-    "worktree.md"
-  ];
+builtins.mapAttrs expectRules {
+  installs-every-rule = {
+    config.enable = true;
+    expected = [
+      "challenge"
+      "comments"
+      "commit"
+      "quality"
+      "review-and-refinement"
+      "scripts"
+      "testing"
+      "understanding"
+      "vcs"
+      "workflows"
+      "worktree"
+    ];
+  };
 
-  installs-selected-rules =
-    expectRules "selected"
-      {
-        enable = true;
-        rules = [
-          "testing"
-          "vcs"
-        ];
-      }
-      [
-        "testing.md"
-        "vcs.md"
+  installs-selected-rules = {
+    config = {
+      enable = true;
+      rules = [
+        "testing"
+        "vcs"
       ];
+    };
+    expected = [
+      "testing"
+      "vcs"
+    ];
+  };
 }
