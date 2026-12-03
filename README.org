@@ -12,7 +12,7 @@ jj git clone https://github.com/obayemi/claude-rules ~/.claude/rules
 
 * Home Manager
 
-Add the flake input, apply the overlay and import the module:
+Add the flake input to =flake.nix=:
 
 #+begin_src nix
 inputs.claude-rules = {
@@ -20,7 +20,12 @@ inputs.claude-rules = {
   inputs.nixpkgs.follows = "nixpkgs";
   inputs.home-manager.follows = "home-manager";
 };
+#+end_src
 
+Then, in the NixOS or nix-darwin configuration, apply the overlay and
+import the module:
+
+#+begin_src nix
 nixpkgs.overlays = [ inputs.claude-rules.overlays.default ];
 
 home-manager.sharedModules = [ inputs.claude-rules.homeManagerModules.default ];
