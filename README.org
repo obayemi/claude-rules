@@ -52,4 +52,6 @@ with the files of the clone.
 #+begin_src sh
 nix flake check path:.
 nix fmt -- flake.nix nix/*.nix
+nix run nixpkgs#statix -- check .
+nix run nixpkgs#deadnix -- --fail .
 #+end_src
