@@ -53,17 +53,18 @@ builtins.mapAttrs expectRules {
     ];
   };
 
-  installs-selected-rules = {
-    config = {
-      enable = true;
+  installs-selected-rules =
+    let
       rules = [
         "testing"
         "vcs"
       ];
+    in
+    {
+      config = {
+        enable = true;
+        inherit rules;
+      };
+      expected = rules;
     };
-    expected = [
-      "testing"
-      "vcs"
-    ];
-  };
 }
