@@ -51,5 +51,5 @@ with the files of the clone.
 
 #+begin_src sh
 nix flake check path:.
-nix fmt
+nix fmt -- flake.nix nix/*.nix
 #+end_src
