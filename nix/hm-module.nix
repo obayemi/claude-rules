@@ -6,9 +6,12 @@
 }:
 let
   cfg = config.programs.obayemi-claude-rules;
-  available = map (lib.removeSuffix ".md") (
-    builtins.filter (lib.hasSuffix ".md") (builtins.attrNames (builtins.readDir ../.))
-  );
+  available = lib.pipe ../. [
+    builtins.readDir
+    builtins.attrNames
+    (builtins.filter (lib.hasSuffix ".md"))
+    (map (lib.removeSuffix ".md"))
+  ];
 in
 {
   options.programs.obayemi-claude-rules = {
