@@ -41,8 +41,14 @@ What the workflow guarantees:
 
 After the run:
 
-- report the rejected findings, the skipped refinements and the unfinished
-  tasks, each with its reason, never drop one silently
+- report from the result of the workflow, never drop one silently:
+  - the rejected findings, each with its reason
+  - the skipped refinements of each landed task, each with its reason
+  - the unfinished tasks by id and files: the run does not return why they
+    failed, their agent failed or their checks did not pass
+  - the goals whose analysis failed (`blindGoals`)
+  - the integration report, including anything that failed to land and any
+    failing check
 - findings that surfaced during the refinements are not acted on: list
   them, a further pass is a new run of the workflow the user asks for
 

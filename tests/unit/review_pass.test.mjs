@@ -23,12 +23,22 @@ function plan(tasks, rejected = []) {
 
 function refined(task) {
   return {
-    task,
     change: `change-${task}`,
     applied: ["done"],
     skipped: [],
     newFindings: [],
     checksPass: true,
+  };
+}
+
+/** Build the answer callback of a run whose agents all succeed, except the `overrides` by label. */
+function answering(tasks, overrides = {}) {
+  return (label) => {
+    if (label in overrides) return overrides[label];
+    if (label.startsWith("analyse:")) return analysis([{ files: ["a.py"], what: "x", why: "y" }]);
+    if (label === "plan") return plan(tasks);
+    if (label.startsWith("refine:")) return refined(label.slice("refine:".length));
+    return "integrated";
   };
 }
 
@@ -45,8 +55,8 @@ async function runWorkflow({ args = ARGS, answer }) {
   let batch = null;
   let batches = 0;
   const agent = async (prompt, opts = {}) => {
-    calls.push({ label: opts.label, phase: opts.phase, batch, prompt, opts });
-    return answer(opts.label ?? "", prompt);
+    calls.push({ label: opts.label, batch, prompt });
+    return answer(opts.label ?? "");
   };
   const parallel = async (thunks) => {
     batch = batches++;
@@ -81,23 +91,24 @@ describe("review-pass workflow", () => {
     const { result, calls } = await runWorkflow({ answer: () => analysis() });
 
     assert.deepEqual(labelled(calls, "plan"), []);
-    assert.equal(result.planned, 0);
+    assert.deepEqual(result, {
+      planned: 0,
+      rejected: [],
+      landed: [],
+      unfinished: [],
+      newFindings: [],
+      blindGoals: [],
+      integration: null,
+    });
   });
 
   it("spawns every planned task at once, before any of them lands", async () => {
     const { calls, logs } = await runWorkflow({
-      answer: (label) => {
-        if (label.startsWith("analyse:"))
-          return analysis([{ files: ["a.py"], what: "x", why: "y" }]);
-        if (label === "plan")
-          return plan([
-            { id: "a", files: ["a.py"], refinements: ["r1"] },
-            { id: "b", files: ["b.py"], refinements: ["r2"] },
-            { id: "c", files: ["c.py"], refinements: ["r3"] },
-          ]);
-        if (label.startsWith("refine:")) return refined(label.slice("refine:".length));
-        return "integrated";
-      },
+      answer: answering([
+        { id: "a", files: ["a.py"], refinements: ["r1"] },
+        { id: "b", files: ["b.py"], refinements: ["r2"] },
+        { id: "c", files: ["c.py"], refinements: ["r3"] },
+      ]),
     });
 
     const refinements = labelled(calls, "refine:");
@@ -109,19 +120,12 @@ describe("review-pass workflow", () => {
 
   it("merges planned tasks that share a file into one task", async () => {
     const { calls, result } = await runWorkflow({
-      answer: (label) => {
-        if (label.startsWith("analyse:"))
-          return analysis([{ files: ["a.py"], what: "x", why: "y" }]);
-        if (label === "plan")
-          return plan([
-            { id: "a", files: ["a.py"], refinements: ["r1"] },
-            { id: "b", files: ["b.py", "a.py"], refinements: ["r2"] },
-            { id: "c", files: ["b.py", "c.py"], refinements: ["r3"] },
-            { id: "d", files: ["d.py"], refinements: ["r4"] },
-          ]);
-        if (label.startsWith("refine:")) return refined(label.slice("refine:".length));
-        return "integrated";
-      },
+      answer: answering([
+        { id: "a", files: ["a.py"], refinements: ["r1"] },
+        { id: "b", files: ["b.py", "a.py"], refinements: ["r2"] },
+        { id: "c", files: ["b.py", "c.py"], refinements: ["r3"] },
+        { id: "d", files: ["d.py"], refinements: ["r4"] },
+      ]),
     });
 
     const refinements = labelled(calls, "refine:");
@@ -133,17 +137,10 @@ describe("review-pass workflow", () => {
 
   it("works each task in its own worktree and integrates them once", async () => {
     const { calls } = await runWorkflow({
-      answer: (label) => {
-        if (label.startsWith("analyse:"))
-          return analysis([{ files: ["a.py"], what: "x", why: "y" }]);
-        if (label === "plan")
-          return plan([
-            { id: "a", files: ["a.py"], refinements: ["r1"] },
-            { id: "b", files: ["b.py"], refinements: ["r2"] },
-          ]);
-        if (label.startsWith("refine:")) return refined(label.slice("refine:".length));
-        return "integrated";
-      },
+      answer: answering([
+        { id: "a", files: ["a.py"], refinements: ["r1"] },
+        { id: "b", files: ["b.py"], refinements: ["r2"] },
+      ]),
     });
 
     const [first, second] = labelled(calls, "refine:");
@@ -156,25 +153,29 @@ describe("review-pass workflow", () => {
 
   it("reports the tasks that failed instead of dropping them", async () => {
     const { result } = await runWorkflow({
-      answer: (label) => {
-        if (label.startsWith("analyse:"))
-          return analysis([{ files: ["a.py"], what: "x", why: "y" }]);
-        if (label === "plan")
-          return plan([
-            { id: "a", files: ["a.py"], refinements: ["r1"] },
-            { id: "b", files: ["b.py"], refinements: ["r2"] },
-            { id: "c", files: ["c.py"], refinements: ["r3"] },
-          ]);
-        if (label === "refine:a") return null;
-        if (label === "refine:b") return { ...refined("b"), checksPass: false };
-        if (label.startsWith("refine:")) return refined(label.slice("refine:".length));
-        return "integrated";
-      },
+      answer: answering(
+        [
+          { id: "a", files: ["a.py"], refinements: ["r1"] },
+          { id: "b", files: ["b.py"], refinements: ["r2"] },
+          { id: "c", files: ["c.py"], refinements: ["r3"] },
+        ],
+        {
+          "refine:a": null,
+          "refine:b": { ...refined("b"), checksPass: false },
+        },
+      ),
     });
 
     assert.deepEqual(
       result.unfinished.map((task) => task.id),
       ["a", "b"],
+    );
+  });
+
+  it("rejects a vcs that is neither jj nor git", async () => {
+    await assert.rejects(
+      runWorkflow({ args: { ...ARGS, vcs: "hg" }, answer: () => analysis() }),
+      /vcs/,
     );
   });
 

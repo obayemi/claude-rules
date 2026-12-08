@@ -27,9 +27,35 @@ if (missing.length) {
 }
 
 const { repo, vcs, range, target, checks } = args;
-const DIFF = vcs === "jj" ? `jj diff -r '${range}' --git` : `git diff ${range}`;
-const CONTEXT = `Working copy: ${repo} (${vcs}). The reviewed change is shown by \`${DIFF}\`, run from ${repo}.
-${args.summary ? `What the change does: ${args.summary}\n` : ""}Read the produced code together with the code it touches or relates to.`;
+const worktree = (task) => `${repo}/.worktree/refine-${task.id}`;
+
+const VCSES = {
+  jj: {
+    diff: (changes) => `jj diff -r '${changes}' --git`,
+    setup: (task) =>
+      `with \`jj workspace add ${worktree(task)} --name refine-${task.id} -r '${target}'\`, and describe its change`,
+    record: "a described jj change",
+    cleanup: "`jj workspace forget` and delete the directory",
+  },
+  git: {
+    diff: (changes) => `git diff ${changes}`,
+    setup: (task) => `with \`git worktree add -b refine-${task.id} ${worktree(task)} ${target}\``,
+    record: "one commit on your branch",
+    cleanup: "`git worktree remove`",
+  },
+};
+if (!Object.hasOwn(VCSES, vcs)) {
+  throw new Error(`review-pass needs \`vcs\` to be one of: ${Object.keys(VCSES).join(", ")}`);
+}
+const VCS = VCSES[vcs];
+
+const CONTEXT = [
+  `Working copy: ${repo} (${vcs}). The reviewed change is shown by \`${VCS.diff(range)}\`, run from ${repo}.`,
+  args.summary && `What the change does: ${args.summary}`,
+  "Read the produced code together with the code it touches or relates to.",
+]
+  .filter(Boolean)
+  .join("\n");
 
 const GOALS = [
   "reduce reading complexity, so the next reader follows the code without backtracking",
@@ -43,6 +69,16 @@ const GOALS = [
   "bring the docs and the examples of everything the change touched back up to date, so nothing documents a behaviour that no longer exists",
 ];
 
+const STRINGS = { type: "array", items: { type: "string" } };
+const REASONS = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: { what: { type: "string" }, why: { type: "string" } },
+    required: ["what", "why"],
+  },
+};
+
 const FINDINGS = {
   type: "object",
   properties: {
@@ -51,7 +87,7 @@ const FINDINGS = {
       items: {
         type: "object",
         properties: {
-          files: { type: "array", items: { type: "string" } },
+          files: STRINGS,
           what: { type: "string" },
           why: { type: "string" },
         },
@@ -71,20 +107,13 @@ const PLAN = {
         type: "object",
         properties: {
           id: { type: "string", pattern: "^[a-z0-9-]+$" },
-          files: { type: "array", items: { type: "string" } },
-          refinements: { type: "array", items: { type: "string" } },
+          files: STRINGS,
+          refinements: STRINGS,
         },
         required: ["id", "files", "refinements"],
       },
     },
-    rejected: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { what: { type: "string" }, why: { type: "string" } },
-        required: ["what", "why"],
-      },
-    },
+    rejected: REASONS,
   },
   required: ["tasks", "rejected"],
 };
@@ -93,16 +122,9 @@ const REFINED = {
   type: "object",
   properties: {
     change: { type: "string" },
-    applied: { type: "array", items: { type: "string" } },
-    skipped: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { what: { type: "string" }, why: { type: "string" } },
-        required: ["what", "why"],
-      },
-    },
-    newFindings: { type: "array", items: { type: "string" } },
+    applied: STRINGS,
+    skipped: REASONS,
+    newFindings: STRINGS,
     checksPass: { type: "boolean" },
   },
   required: ["change", "applied", "skipped", "newFindings", "checksPass"],
@@ -110,22 +132,19 @@ const REFINED = {
 
 /** Merge the tasks sharing a file, so no two parallel tasks edit the same file. */
 function mergeOverlapping(tasks) {
-  const merged = [];
-  for (const task of tasks) {
-    const files = new Set(task.files);
-    const overlapping = merged.filter((other) => other.files.some((file) => files.has(file)));
-    const group = {
-      id: [...overlapping.map((other) => other.id), task.id].join("-"),
-      files: [...new Set([...overlapping.flatMap((other) => other.files), ...task.files])],
-      refinements: [...overlapping.flatMap((other) => other.refinements), ...task.refinements],
-    };
-    for (const other of overlapping) merged.splice(merged.indexOf(other), 1);
-    merged.push(group);
-  }
-  return merged;
+  return tasks.reduce((merged, task) => {
+    const overlaps = (other) => other.files.some((file) => task.files.includes(file));
+    const group = [...merged.filter(overlaps), task];
+    return [
+      ...merged.filter((other) => !overlaps(other)),
+      {
+        id: group.map((member) => member.id).join("-"),
+        files: [...new Set(group.flatMap((member) => member.files))],
+        refinements: group.flatMap((member) => member.refinements),
+      },
+    ];
+  }, []);
 }
-
-const worktree = (task) => `${repo}/.worktree/refine-${task.id}`;
 
 async function analyse() {
   phase("Analyse");
@@ -143,10 +162,11 @@ An empty list is a valid result, never invent refinements to fill it.`,
         ),
     ),
   );
-  const blindGoals = GOALS.filter((_, index) => analyses[index] === null);
+  const outcomes = GOALS.map((goal, index) => ({ goal, analysis: analyses[index] }));
+  const blindGoals = outcomes.filter(({ analysis }) => analysis === null).map(({ goal }) => goal);
   if (blindGoals.length) log(`analysis failed for: ${blindGoals.join("; ")}`);
-  const findings = analyses.flatMap((analysis, index) =>
-    (analysis?.refinements ?? []).map((finding) => ({ ...finding, goal: GOALS[index] })),
+  const findings = outcomes.flatMap(({ goal, analysis }) =>
+    (analysis?.refinements ?? []).map((finding) => ({ ...finding, goal })),
   );
   return { findings, blindGoals };
 }
@@ -172,14 +192,9 @@ ${JSON.stringify(findings, null, 2)}`,
 }
 
 function refinePrompt(task) {
-  const setup =
-    vcs === "jj"
-      ? `with \`jj workspace add ${worktree(task)} --name refine-${task.id} -r '${target}'\`, and describe its change`
-      : `with \`git worktree add -b refine-${task.id} ${worktree(task)} ${target}\``;
-  const record = vcs === "jj" ? "a described jj change" : "one commit on your branch";
   return `${CONTEXT}
 
-Create your own worktree at ${worktree(task)} based on ${target}, ${setup}.
+Create your own worktree at ${worktree(task)} based on ${target}, ${VCS.setup(task)}.
 Work only there, and only on these files: ${task.files.join(", ")}.
 
 Apply these refinements:
@@ -189,7 +204,7 @@ ${task.refinements.map((refinement, index) => `${index + 1}. ${refinement}`).joi
   ones first against the current behaviour and see them pass before refactoring; they stay
 - a refactor that changes behaviour is a bug: re-run the tests covering what you touched
 - never add comments other than documentation comments, never silence a linter or a type checker
-- finish by running \`${checks}\` in your worktree, then record your work as ${record}, and report its id
+- finish by running \`${checks}\` in your worktree, then record your work as ${VCS.record}, and report its id
 - skip a refinement that turns out wrong and say why; report anything new you notice in newFindings, never act on it`;
 }
 
@@ -207,10 +222,11 @@ async function refine(tasks) {
         }),
     ),
   );
-  const landed = results.flatMap((result, index) =>
-    result?.checksPass ? [{ ...result, task: tasks[index].id }] : [],
-  );
-  const unfinished = tasks.filter((_, index) => !results[index]?.checksPass);
+  const outcomes = tasks.map((task, index) => ({ task, result: results[index] }));
+  const landed = outcomes
+    .filter(({ result }) => result?.checksPass)
+    .map(({ task, result }) => ({ ...result, task: task.id }));
+  const unfinished = outcomes.filter(({ result }) => !result?.checksPass).map(({ task }) => task);
   if (unfinished.length) log(`unfinished tasks: ${unfinished.map((task) => task.id).join(", ")}`);
   const newFindings = results.flatMap((result) => result?.newFindings ?? []);
   return { landed, unfinished, newFindings };
@@ -219,14 +235,12 @@ async function refine(tasks) {
 async function integrate(landed) {
   phase("Integrate");
   if (!landed.length) return null;
-  const cleanup =
-    vcs === "jj" ? "`jj workspace forget` and delete the directory" : "`git worktree remove`";
   return agent(
     `${CONTEXT}
 
 Land these refinement changes on ${target} in ${repo}, one after the other, each staying its own change:
 ${landed.map((result) => `- task ${result.task}: ${result.change}`).join("\n")}
-Their files do not overlap. Then run \`${checks}\` in ${repo}, and remove each task worktree (${cleanup})
+Their files do not overlap. Then run \`${checks}\` in ${repo}, and remove each task worktree (${VCS.cleanup})
 once ${repo} holds its change. Report what landed, the check results, and anything that failed.`,
     { label: "integrate", phase: "Integrate" },
   );
@@ -234,17 +248,23 @@ once ${repo} holds its change. Report what landed, the check results, and anythi
 
 async function review() {
   const { findings, blindGoals } = await analyse();
-  if (!findings.length) {
+  let planned = [];
+  let rejected = [];
+  let landed = [];
+  let unfinished = [];
+  let newFindings = [];
+  let integration = null;
+  if (findings.length) {
+    ({ tasks: planned, rejected } = await plan(findings));
+    ({ landed, unfinished, newFindings } = await refine(planned));
+    integration = await integrate(landed);
+  } else {
     log("nothing worth refining");
-    return { planned: 0, rejected: [], results: [], unfinished: [], newFindings: [], blindGoals };
   }
-  const { tasks, rejected } = await plan(findings);
-  const { landed, unfinished, newFindings } = await refine(tasks);
-  const integration = await integrate(landed);
   return {
-    planned: tasks.length,
+    planned: planned.length,
     rejected,
-    results: landed,
+    landed,
     unfinished,
     newFindings,
     blindGoals,
