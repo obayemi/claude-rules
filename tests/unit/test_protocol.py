@@ -1,0 +1,47 @@
+import unittest
+from pathlib import Path
+
+from obayemi_hooks.protocol import HookInput
+
+
+class HookInputTest(unittest.TestCase):
+    def test_reads_a_bash_tool_event(self) -> None:
+        hook = HookInput.parse(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "a1-b2",
+                "cwd": "/repo",
+                "transcript_path": "/t.jsonl",
+                "tool_name": "Bash",
+                "tool_use_id": "toolu_01",
+                "tool_input": {"command": "ls"},
+            }
+        )
+
+        self.assertEqual(hook.event, "PreToolUse")
+        self.assertEqual(hook.session_id, "a1-b2")
+        self.assertEqual(hook.cwd, Path("/repo"))
+        self.assertEqual(hook.transcript, Path("/t.jsonl"))
+        self.assertEqual(
+            (hook.tool_name, hook.tool_use_id, hook.command), ("Bash", "toolu_01", "ls")
+        )
+        self.assertFalse(hook.in_subagent)
+
+    def test_blanks_ids_unfit_for_file_names(self) -> None:
+        hook = HookInput.parse({"session_id": "../../etc", "tool_use_id": 3})
+
+        self.assertEqual((hook.session_id, hook.tool_use_id), ("", ""))
+
+    def test_tolerates_missing_fields(self) -> None:
+        hook = HookInput.parse({"tool_input": "not a mapping", "stop_hook_active": "yes"})
+
+        self.assertEqual(hook.command, "")
+        self.assertIsNone(hook.transcript)
+        self.assertFalse(hook.stop_hook_active)
+
+    def test_flags_events_from_subagents(self) -> None:
+        self.assertTrue(HookInput.parse({"agent_id": "agent-1"}).in_subagent)
+
+
+if __name__ == "__main__":
+    unittest.main()

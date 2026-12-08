@@ -51,3 +51,14 @@ the code:
   refactor that changes behaviour is a bug
 - commit refinements as their own change, separate from the feature
 - when a refinement is deliberately skipped, say which one and why
+
+Enforcement:
+
+- installing this plugin is the explicit opt-in to run this pass as a
+  workflow, load the `workflows` skill before writing it
+- run the formatter before invoking this skill, and have every refinement
+  agent leave its code formatted, so the quality tools that follow change
+  no file
+- any file change made after this skill is invoked counts as unreviewed:
+  the plugin hooks refuse the next commit and the end of the turn until the
+  skill is invoked again

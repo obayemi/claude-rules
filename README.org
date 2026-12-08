@@ -5,6 +5,22 @@ A Claude Code plugin, and the marketplace that publishes it, carrying:
 - always-on rules under =rules/=, injected into every session by a
   =SessionStart= hook, since a plugin cannot install memory files
 - skills under =skills/=, loaded when their moment comes
+- hooks under =hooks/= making sure the skills are used
+
+* Hooks
+
+- every prompt :: reminds when each skill applies
+- =git= or =jj= command :: refused until =vcs-worktree= is loaded
+- commit (=git commit=, =jj commit=, =jj new=, =jj split=) :: refused
+  until =commit= is loaded and every file change made since the last
+  =review-and-refine= is reviewed
+- =Workflow= tool :: refused until =workflows= is loaded
+- end of a turn :: kept going once when files changed since the last
+  =review-and-refine=
+
+File changes are the =Edit=, =Write=, =MultiEdit= and =NotebookEdit=
+calls inside the project, and the shell commands that changed the files
+git would track there. Subagents are left to their parent session.
 
 The hooks run =python3= (3.11 or later), which has to be on the =PATH=
 unless the plugin is installed through Home Manager.
