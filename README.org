@@ -115,6 +115,5 @@ nix develop path:. -c ruff check .
 nix develop path:. -c mypy
 nix develop path:. -c sh -c 'coverage run -m unittest discover -s tests -t . && coverage report'
 nix develop path:. -c node --test 'tests/**/*.test.mjs'
-nix build path:.#checks.x86_64-linux.workflow-lint
 claude plugin validate . --strict
 #+end_src
