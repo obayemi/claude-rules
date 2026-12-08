@@ -8,45 +8,44 @@ from pathlib import Path
 from typing import Any
 
 from obayemi_hooks import gates
-from obayemi_hooks.context import build_context, load_rules
-from obayemi_hooks.protocol import HookInput, Output, additional_context
-from obayemi_hooks.state import SessionState
-
-REMINDER = (
-    "obayemi-rules: invoke `review-and-refine` after changing files and before "
-    "committing or ending the turn, `commit` before committing, `vcs-worktree` "
-    "before version control, `workflows` before spawning a workflow."
-)
+from obayemi_hooks.context import REMINDER, session_rules
+from obayemi_hooks.protocol import HookEvent, HookInput, Output, additional_context
+from obayemi_hooks.session import Session
+from obayemi_hooks.state import SessionState, state_root
 
 
 def handle(payload: Mapping[str, Any], plugin_root: Path, state_root: Path) -> Output | None:
     """Answer the hook event described by `payload`, `None` when it needs no answer."""
     hook = HookInput.parse(payload)
-    if hook.in_subagent:
+    if hook.in_subagent or hook.event is None:
         return None
-    session = gates.Session(hook, SessionState(state_root / hook.session_id))
     match hook.event:
-        case "SessionStart":
-            rules = build_context(load_rules(plugin_root / "rules"))
-            return additional_context(hook.event, rules)
-        case "UserPromptSubmit":
+        case HookEvent.SessionStart:
+            return additional_context(hook.event, session_rules(plugin_root))
+        case HookEvent.UserPromptSubmit:
             return additional_context(hook.event, REMINDER)
-        case "PreToolUse":
+        case _:
+            return handle_session(hook, state_root)
+
+
+def handle_session(hook: HookInput, state_root: Path) -> Output | None:
+    """Answer the events that need the state of the session they belong to."""
+    if hook.session_id is None:
+        return None
+    session = Session(hook, SessionState(state_root / hook.session_id))
+    match hook.event:
+        case HookEvent.PreToolUse:
             return gates.before_tool(session)
-        case "PostToolUse" if hook.tool_name == "Bash":
-            gates.after_bash(session)
-        case "Stop":
+        case HookEvent.PostToolUse:
+            gates.after_tool(session)
+            return None
+        case HookEvent.Stop:
             return gates.at_stop(session)
-        case "SessionEnd":
+        case HookEvent.SessionEnd:
             session.state.forget()
-    return None
-
-
-def state_root() -> Path:
-    if data := os.environ.get("CLAUDE_PLUGIN_DATA"):
-        return Path(data) / "sessions"
-    state_home = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(state_home) / "obayemi-rules" / "sessions"
+            return None
+        case _:
+            return None
 
 
 def main() -> None:

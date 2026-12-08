@@ -2,8 +2,10 @@
 
 from collections.abc import Sequence
 from enum import StrEnum
+from itertools import takewhile
 from pathlib import Path
 
+from obayemi_hooks.protocol import ToolUseId
 from obayemi_hooks.transcript import ToolUse
 
 PLUGIN = "obayemi-rules"
@@ -30,11 +32,11 @@ def edits_project(use: ToolUse, cwd: Path) -> bool:
     return use.name in EDITING_TOOLS and isinstance(path, str) and Path(path).is_relative_to(cwd)
 
 
-def unreviewed(uses: Sequence[ToolUse], changing_commands: frozenset[str], cwd: Path) -> bool:
-    """Tell whether a file of `cwd` changed after the last review.
+def unreviewed(uses: Sequence[ToolUse], changing_commands: frozenset[ToolUseId], cwd: Path) -> bool:
+    """Tell whether files changed after the last review.
 
-    `changing_commands` holds the ids of the shell commands seen changing files.
+    Edits count only inside `cwd`, but shell commands count when they change any
+    file git would track in the repository holding `cwd`.
     """
-    reviews = [index for index, use in enumerate(uses) if is_invocation(use, Skill.REVIEW)]
-    since_review = uses[reviews[-1] + 1 :] if reviews else uses
+    since_review = takewhile(lambda use: not is_invocation(use, Skill.REVIEW), reversed(uses))
     return any(edits_project(use, cwd) or use.id in changing_commands for use in since_review)

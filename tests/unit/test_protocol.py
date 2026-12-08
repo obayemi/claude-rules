@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from obayemi_hooks.protocol import HookInput
+from obayemi_hooks.protocol import HookEvent, HookInput
 
 
 class HookInputTest(unittest.TestCase):
@@ -18,7 +18,7 @@ class HookInputTest(unittest.TestCase):
             }
         )
 
-        self.assertEqual(hook.event, "PreToolUse")
+        self.assertEqual(hook.event, HookEvent.PreToolUse)
         self.assertEqual(hook.session_id, "a1-b2")
         self.assertEqual(hook.cwd, Path("/repo"))
         self.assertEqual(hook.transcript, Path("/t.jsonl"))
@@ -30,7 +30,12 @@ class HookInputTest(unittest.TestCase):
     def test_blanks_ids_unfit_for_file_names(self) -> None:
         hook = HookInput.parse({"session_id": "../../etc", "tool_use_id": 3})
 
-        self.assertEqual((hook.session_id, hook.tool_use_id), ("", ""))
+        self.assertEqual((hook.session_id, hook.tool_use_id), (None, None))
+
+    def test_reads_known_events_and_drops_unknown_ones(self) -> None:
+        self.assertIs(HookInput.parse({"hook_event_name": "Stop"}).event, HookEvent.Stop)
+        self.assertIsNone(HookInput.parse({"hook_event_name": "Notification"}).event)
+        self.assertIsNone(HookInput.parse({}).event)
 
     def test_tolerates_missing_fields(self) -> None:
         hook = HookInput.parse({"tool_input": "not a mapping", "stop_hook_active": "yes"})

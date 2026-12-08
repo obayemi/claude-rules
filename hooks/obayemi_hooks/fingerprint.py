@@ -5,6 +5,9 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import NewType
+
+Fingerprint = NewType("Fingerprint", str)
 
 
 def git(cwd: Path, *arguments: str, env: dict[str, str] | None = None) -> str | None:
@@ -17,7 +20,7 @@ def git(cwd: Path, *arguments: str, env: dict[str, str] | None = None) -> str | 
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def fingerprint(cwd: Path) -> str | None:
+def fingerprint(cwd: Path) -> Fingerprint | None:
     """Hash every file git would track in the tree holding `cwd`, `None` outside git.
 
     The hash is a git tree written from a scratch copy of the index, so the real
@@ -33,4 +36,5 @@ def fingerprint(cwd: Path) -> str | None:
         env = {**os.environ, "GIT_INDEX_FILE": str(scratch_index)}
         if git(cwd, "add", "--all", env=env) is None:
             return None
-        return git(cwd, "write-tree", env=env)
+        tree = git(cwd, "write-tree", env=env)
+        return None if tree is None else Fingerprint(tree)

@@ -3,20 +3,21 @@
 import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
+
+from obayemi_hooks.protocol import ToolUseId
 
 SLASH_COMMAND = re.compile(r"<command-name>/([^<\s]+)</command-name>")
 
 
 @dataclass(frozen=True)
 class ToolUse:
-    id: str
+    id: ToolUseId | None
     name: str
-    input: Mapping[str, Any] = field(default_factory=dict)
+    input: Mapping[str, object]
 
 
-def message_content(line: str) -> list[Any] | str:
+def message_content(line: str) -> list[Mapping[str, object]] | str:
     try:
         entry = json.loads(line)
     except json.JSONDecodeError:
@@ -24,17 +25,34 @@ def message_content(line: str) -> list[Any] | str:
     if not isinstance(entry, dict) or not isinstance(entry.get("message"), dict):
         return []
     content = entry["message"].get("content", [])
-    return content if isinstance(content, str | list) else []
-
-
-def tool_uses(content: list[Any] | str) -> Iterator[ToolUse]:
     if isinstance(content, str):
-        for command in SLASH_COMMAND.findall(content):
-            yield ToolUse("", "Skill", {"skill": command})
-        return
-    for block in content:
-        if isinstance(block, dict) and block.get("type") == "tool_use":
-            yield ToolUse(block.get("id", ""), block.get("name", ""), block.get("input", {}))
+        return content
+    return (
+        [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+    )
+
+
+def slash_command_invocations(text: str) -> Iterator[ToolUse]:
+    for command in SLASH_COMMAND.findall(text):
+        yield ToolUse(None, "Skill", {"skill": command})
+
+
+def tool_use_blocks(blocks: list[Mapping[str, object]]) -> Iterator[ToolUse]:
+    for block in blocks:
+        name, use_id, tool_input = block.get("name"), block.get("id"), block.get("input")
+        if block.get("type") == "tool_use" and isinstance(name, str):
+            yield ToolUse(
+                ToolUseId(use_id) if isinstance(use_id, str) else None,
+                name,
+                tool_input if isinstance(tool_input, dict) else {},
+            )
+
+
+def tool_uses(content: list[Mapping[str, object]] | str) -> Iterator[ToolUse]:
+    if isinstance(content, str):
+        yield from slash_command_invocations(content)
+    else:
+        yield from tool_use_blocks(content)
 
 
 def parse_transcript(lines: Iterable[str]) -> list[ToolUse]:

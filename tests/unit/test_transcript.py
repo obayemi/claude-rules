@@ -1,11 +1,14 @@
 import json
 import unittest
+from pathlib import Path
 from typing import Any
 
+from obayemi_hooks.progress import unreviewed
+from obayemi_hooks.protocol import ToolUseId
 from obayemi_hooks.transcript import ToolUse, parse_transcript
 
 
-def assistant(*blocks: dict[str, Any]) -> str:
+def assistant(*blocks: object) -> str:
     return json.dumps({"type": "assistant", "message": {"content": list(blocks)}})
 
 
@@ -27,8 +30,8 @@ class ParseTranscriptTest(unittest.TestCase):
         self.assertEqual(
             parse_transcript(lines),
             [
-                ToolUse("a", "Edit", {"file_path": "/x"}),
-                ToolUse("b", "Bash", {"command": "ls"}),
+                ToolUse(ToolUseId("a"), "Edit", {"file_path": "/x"}),
+                ToolUse(ToolUseId("b"), "Bash", {"command": "ls"}),
             ],
         )
 
@@ -36,8 +39,24 @@ class ParseTranscriptTest(unittest.TestCase):
         lines = [user("<command-name>/obayemi-rules:commit</command-name>\n<command-args>")]
 
         self.assertEqual(
-            parse_transcript(lines), [ToolUse("", "Skill", {"skill": "obayemi-rules:commit"})]
+            parse_transcript(lines), [ToolUse(None, "Skill", {"skill": "obayemi-rules:commit"})]
         )
+
+    def test_tolerates_tool_uses_with_malformed_fields(self) -> None:
+        lines = [
+            assistant(
+                {"type": "tool_use", "id": "a", "name": "Edit", "input": None},
+                {"type": "tool_use", "id": "b"},
+                "not a block",
+                {"type": "tool_use", "id": 3, "name": "Edit", "input": {"file_path": "/repo/x"}},
+            )
+        ]
+
+        uses = parse_transcript(lines)
+
+        self.assertEqual(uses[0], ToolUse(ToolUseId("a"), "Edit", {}))
+        self.assertEqual(len(uses), 2)
+        self.assertTrue(unreviewed(uses, frozenset(), Path("/repo")))
 
     def test_skips_lines_that_are_not_messages(self) -> None:
         lines = ["", "{not json", json.dumps({"type": "summary"}), json.dumps([1])]

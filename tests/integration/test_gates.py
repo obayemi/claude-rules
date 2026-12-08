@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,13 +5,7 @@ from typing import Any
 
 from obayemi_hooks.main import handle
 from tests.integration.gitrepo import init_repo
-
-PLUGIN_ROOT = Path(__file__).resolve().parents[2]
-
-
-def tool_use(use_id: str, name: str, **tool_input: object) -> str:
-    block = {"type": "tool_use", "id": use_id, "name": name, "input": tool_input}
-    return json.dumps({"type": "assistant", "message": {"content": [block]}})
+from tests.support import PLUGIN_ROOT, tool_use_line
 
 
 class GatesTest(unittest.TestCase):
@@ -46,7 +39,7 @@ class GatesTest(unittest.TestCase):
         )
 
     def load(self, *skills: str) -> None:
-        self.record(*(tool_use(f"skill-{skill}", "Skill", skill=skill) for skill in skills))
+        self.record(*(tool_use_line(f"skill-{skill}", "Skill", skill=skill) for skill in skills))
 
     def denial(self, output: dict[str, Any] | None) -> str:
         assert output is not None
@@ -65,7 +58,7 @@ class GatesTest(unittest.TestCase):
 
     def test_commits_wait_for_a_review_of_edited_files(self) -> None:
         self.load("vcs-worktree", "commit")
-        self.record(tool_use("e1", "Edit", file_path=str(self.repo / "tracked.txt")))
+        self.record(tool_use_line("e1", "Edit", file_path=str(self.repo / "tracked.txt")))
 
         reason = self.denial(self.bash("PreToolUse", "b1", "git commit -am x"))
 
@@ -73,7 +66,7 @@ class GatesTest(unittest.TestCase):
 
     def test_reviewed_commits_pass(self) -> None:
         self.load("vcs-worktree", "commit")
-        self.record(tool_use("e1", "Edit", file_path=str(self.repo / "tracked.txt")))
+        self.record(tool_use_line("e1", "Edit", file_path=str(self.repo / "tracked.txt")))
         self.load("obayemi-rules:review-and-refine")
 
         self.assertIsNone(self.bash("PreToolUse", "b1", "git commit -am x"))
@@ -87,7 +80,7 @@ class GatesTest(unittest.TestCase):
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
 
     def test_a_turn_with_edits_reviews_them_before_ending(self) -> None:
-        self.record(tool_use("e1", "Write", file_path=str(self.repo / "new.txt")))
+        self.record(tool_use_line("e1", "Write", file_path=str(self.repo / "new.txt")))
 
         output = self.hook("Stop", stop_hook_active=False)
 
@@ -97,7 +90,7 @@ class GatesTest(unittest.TestCase):
 
     def test_shell_commands_changing_files_need_a_review(self) -> None:
         command = "sed -i s/one/two/ tracked.txt"
-        self.record(tool_use("b1", "Bash", command=command))
+        self.record(tool_use_line("b1", "Bash", command=command))
         self.assertIsNone(self.bash("PreToolUse", "b1", command))
         (self.repo / "tracked.txt").write_text("two\n")
         self.assertIsNone(self.bash("PostToolUse", "b1", command))
@@ -105,7 +98,7 @@ class GatesTest(unittest.TestCase):
         self.assertIsNotNone(self.hook("Stop", stop_hook_active=False))
 
     def test_shell_commands_leaving_files_alone_need_no_review(self) -> None:
-        self.record(tool_use("b1", "Bash", command="ls"))
+        self.record(tool_use_line("b1", "Bash", command="ls"))
         self.bash("PreToolUse", "b1", "ls")
         self.bash("PostToolUse", "b1", "ls")
 
@@ -118,6 +111,22 @@ class GatesTest(unittest.TestCase):
         self.hook("SessionEnd")
 
         self.assertFalse((self.state_root / "session").exists())
+
+    def test_an_unsafe_session_id_never_touches_the_state_root(self) -> None:
+        self.bash("PreToolUse", "b1", "ls")
+
+        handle(
+            {"hook_event_name": "SessionEnd", "session_id": "../x", "cwd": str(self.repo)},
+            PLUGIN_ROOT,
+            self.state_root,
+        )
+
+        self.assertTrue((self.state_root / "session").exists())
+
+    def test_a_shell_command_without_a_tool_use_id_is_left_alone(self) -> None:
+        output = self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "ls"})
+
+        self.assertIsNone(output)
 
     def test_subagents_are_left_to_their_parent(self) -> None:
         output = self.hook(

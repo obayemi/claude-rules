@@ -3,10 +3,9 @@
 import json
 import os
 import subprocess
-from pathlib import Path
 from typing import Any
 
-PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+from tests.support import PLUGIN_ROOT
 
 
 def hook_commands(event: str) -> list[str]:

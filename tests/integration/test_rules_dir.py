@@ -3,8 +3,9 @@ import unittest
 from pathlib import Path
 
 from obayemi_hooks.context import build_context, load_rules
+from tests.support import PLUGIN_ROOT
 
-REPO_RULES = Path(__file__).resolve().parents[2] / "rules"
+REPO_RULES = PLUGIN_ROOT / "rules"
 
 
 class LoadRulesTest(unittest.TestCase):

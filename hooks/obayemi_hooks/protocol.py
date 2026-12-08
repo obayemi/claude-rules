@@ -3,27 +3,43 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, NewType
 
 Output = dict[str, Any]
+SessionId = NewType("SessionId", str)
+ToolUseId = NewType("ToolUseId", str)
 
 SAFE_ID = re.compile(r"[\w-]+")
 
 
-def safe_id(value: object) -> str:
-    """Keep ids usable as file names, blanking anything else."""
-    return value if isinstance(value, str) and SAFE_ID.fullmatch(value) else ""
+class HookEvent(StrEnum):
+    SessionStart = "SessionStart"
+    UserPromptSubmit = "UserPromptSubmit"
+    PreToolUse = "PreToolUse"
+    PostToolUse = "PostToolUse"
+    Stop = "Stop"
+    SessionEnd = "SessionEnd"
+
+
+def safe_id(value: object) -> str | None:
+    """Keep ids usable as file names, `None` for anything else."""
+    return value if isinstance(value, str) and SAFE_ID.fullmatch(value) else None
+
+
+def parse_event(value: object) -> HookEvent | None:
+    return next((event for event in HookEvent if event == value), None)
 
 
 @dataclass(frozen=True)
 class HookInput:
-    event: str
-    session_id: str
+    event: HookEvent | None
+    session_id: SessionId | None
     cwd: Path
     transcript: Path | None
     tool_name: str
-    tool_use_id: str
+    tool_use_id: ToolUseId | None
     command: str
     in_subagent: bool
     stop_hook_active: bool
@@ -33,27 +49,29 @@ class HookInput:
         tool_input = payload.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         transcript = payload.get("transcript_path")
+        session_id = safe_id(payload.get("session_id"))
+        tool_use_id = safe_id(payload.get("tool_use_id"))
         return cls(
-            event=str(payload.get("hook_event_name", "")),
-            session_id=safe_id(payload.get("session_id")),
+            event=parse_event(payload.get("hook_event_name")),
+            session_id=None if session_id is None else SessionId(session_id),
             cwd=Path(payload.get("cwd") or "."),
             transcript=Path(transcript) if isinstance(transcript, str) else None,
             tool_name=str(payload.get("tool_name", "")),
-            tool_use_id=safe_id(payload.get("tool_use_id")),
+            tool_use_id=None if tool_use_id is None else ToolUseId(tool_use_id),
             command=command if isinstance(command, str) else "",
             in_subagent=bool(payload.get("agent_id")),
             stop_hook_active=payload.get("stop_hook_active") is True,
         )
 
 
-def additional_context(event: str, text: str) -> Output:
+def additional_context(event: HookEvent, text: str) -> Output:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
 def deny_tool(reason: str) -> Output:
     return {
         "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
+            "hookEventName": HookEvent.PreToolUse,
             "permissionDecision": "deny",
             "permissionDecisionReason": reason,
         }

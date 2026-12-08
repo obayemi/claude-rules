@@ -2,8 +2,8 @@ import unittest
 from pathlib import Path
 
 from obayemi_hooks.main import handle
+from tests.support import PLUGIN_ROOT
 
-PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 STATE = Path("/nonexistent")
 
 

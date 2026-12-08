@@ -37,6 +37,13 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify("echo 'git commit'"), CommandKind.OTHER)
         self.assertEqual(classify("grep -r jj src"), CommandKind.OTHER)
 
+    def test_an_option_with_value_as_last_argument_leaves_no_subcommand(self) -> None:
+        self.assertEqual(classify("git -C"), CommandKind.VCS)
+
+    def test_assignments_alone_or_empty_lines_are_other(self) -> None:
+        self.assertEqual(classify("FOO=bar"), CommandKind.OTHER)
+        self.assertEqual(classify(""), CommandKind.OTHER)
+
     def test_unbalanced_quotes_still_classify(self) -> None:
         self.assertEqual(classify("git commit -m 'oops"), CommandKind.COMMIT)
 

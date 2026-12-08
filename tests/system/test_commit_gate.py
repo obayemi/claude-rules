@@ -1,15 +1,10 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests.integration.gitrepo import init_repo
+from tests.support import tool_use_line
 from tests.system.plugin import run_hook
-
-
-def tool_use(use_id: str, name: str, **tool_input: object) -> str:
-    block = {"type": "tool_use", "id": use_id, "name": name, "input": tool_input}
-    return json.dumps({"type": "assistant", "message": {"content": [block]}}) + "\n"
 
 
 class CommitGateTest(unittest.TestCase):
@@ -18,9 +13,14 @@ class CommitGateTest(unittest.TestCase):
             repo = init_repo(Path(tmp) / "repo")
             transcript = Path(tmp) / "session.jsonl"
             transcript.write_text(
-                tool_use("s1", "Skill", skill="obayemi-rules:vcs-worktree")
-                + tool_use("s2", "Skill", skill="obayemi-rules:commit")
-                + tool_use("e1", "Edit", file_path=str(repo / "tracked.txt"))
+                "".join(
+                    f"{line}\n"
+                    for line in (
+                        tool_use_line("s1", "Skill", skill="obayemi-rules:vcs-worktree"),
+                        tool_use_line("s2", "Skill", skill="obayemi-rules:commit"),
+                        tool_use_line("e1", "Edit", file_path=str(repo / "tracked.txt")),
+                    )
+                )
             )
             commit = {
                 "session_id": "s",
@@ -34,7 +34,9 @@ class CommitGateTest(unittest.TestCase):
 
             refused = run_hook("PreToolUse", commit, env)
             with transcript.open("a") as lines:
-                lines.write(tool_use("s3", "Skill", skill="obayemi-rules:review-and-refine"))
+                lines.write(
+                    tool_use_line("s3", "Skill", skill="obayemi-rules:review-and-refine") + "\n"
+                )
             accepted = run_hook("PreToolUse", commit, env)
 
         self.assertEqual(refused["hookSpecificOutput"]["permissionDecision"], "deny")

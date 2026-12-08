@@ -4,6 +4,7 @@ import re
 import shlex
 from collections.abc import Iterator
 from enum import IntEnum
+from itertools import dropwhile
 from pathlib import PurePath
 
 
@@ -20,7 +21,10 @@ ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 OPTIONS_WITH_VALUE = frozenset(
     {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "-R", "--repository", "--config"}
 )
-COMMITS = {"git": frozenset({"commit"}), "jj": frozenset({"commit", "ci", "new", "split"})}
+COMMIT_SUBCOMMANDS = {
+    "git": frozenset({"commit"}),
+    "jj": frozenset({"commit", "ci", "new", "split"}),
+}
 
 
 def tokens(command: str) -> list[str]:
@@ -45,26 +49,21 @@ def segments(command: str) -> Iterator[list[str]]:
 
 
 def subcommand(arguments: list[str]) -> str | None:
-    skip_value = False
-    for argument in arguments:
-        if skip_value:
-            skip_value = False
-        elif argument in OPTIONS_WITH_VALUE:
-            skip_value = True
+    rest = iter(arguments)
+    for argument in rest:
+        if argument in OPTIONS_WITH_VALUE:
+            next(rest, None)
         elif not argument.startswith("-"):
             return argument
     return None
 
 
 def classify_segment(words: list[str]) -> CommandKind:
-    while words and ASSIGNMENT.match(words[0]):
-        words = words[1:]
-    if not words:
+    command = list(dropwhile(ASSIGNMENT.match, words))
+    program = PurePath(command[0]).name if command else ""
+    if program not in COMMIT_SUBCOMMANDS:
         return CommandKind.OTHER
-    program = PurePath(words[0]).name
-    if program not in COMMITS:
-        return CommandKind.OTHER
-    if subcommand(words[1:]) in COMMITS[program]:
+    if subcommand(command[1:]) in COMMIT_SUBCOMMANDS[program]:
         return CommandKind.COMMIT
     return CommandKind.VCS
 
