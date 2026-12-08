@@ -11,16 +11,17 @@ A Claude Code plugin, and the marketplace that publishes it, carrying:
 
 - every prompt :: reminds when each skill applies
 - =git= or =jj= command :: refused until =vcs-worktree= is loaded
-- commit (=git commit=, =jj commit=, =jj new=, =jj split=) :: refused
-  until =commit= is loaded and every file change made since the last
-  =review-and-refine= is reviewed
+- commit (=git commit=, =jj commit=, =jj ci=, =jj new=,
+  =jj split=) :: refused until =commit= is loaded and every file
+  change made since the last =review-and-refine= is reviewed
 - =Workflow= tool :: refused until =workflows= is loaded
 - end of a turn :: kept going once when files changed since the last
   =review-and-refine=
 
 File changes are the =Edit=, =Write=, =MultiEdit= and =NotebookEdit=
-calls inside the project, and the shell commands that changed the files
-git would track there. Subagents are left to their parent session.
+calls inside the project, and the shell commands that changed any file
+git would track in the repository holding the project. Subagents are
+left to their parent session.
 
 The hooks run =python3= (3.11 or later), which has to be on the =PATH=
 unless the plugin is installed through Home Manager.
@@ -44,6 +45,14 @@ unless the plugin is installed through Home Manager.
 - =vcs-worktree= :: prefer jujutsu, and develop each feature in its own
   worktree and bookmark
 - =workflows= :: split work across agents only along real boundaries
+
+* Migration
+
+The former install methods are gone: cloning into =~/.claude/rules= and
+the Home Manager option =programs.obayemi-claude-rules.rules=, now a
+removed option. Delete an existing =~/.claude/rules= clone before
+installing the plugin, otherwise those rules load twice (memory plus the
+=SessionStart= hook).
 
 * Marketplace
 
@@ -96,6 +105,6 @@ nix run nixpkgs#deadnix -- --fail .
 nix develop path:. -c ruff format .
 nix develop path:. -c ruff check .
 nix develop path:. -c mypy
-nix develop path:. -c python3 -m unittest discover -s tests -t .
+nix develop path:. -c sh -c 'coverage run -m unittest discover -s tests -t . && coverage report'
 claude plugin validate . --strict
 #+end_src

@@ -60,5 +60,5 @@ Enforcement:
   agent leave its code formatted, so the quality tools that follow change
   no file
 - any file change made after this skill is invoked counts as unreviewed:
-  the plugin hooks refuse the next commit and the end of the turn until the
-  skill is invoked again
+  the plugin hooks refuse the next commit until the skill is invoked again,
+  and keep the turn going once to run it

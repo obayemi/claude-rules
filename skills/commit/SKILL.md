@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Use before creating any commit or closing a change (git commit, jj commit, jj new, jj split), to shape the commit and its message.
+description: Use before creating any commit or closing a change (git commit, jj commit, jj ci, jj new, jj split), to shape the commit and its message.
 ---
 
 # Commits
