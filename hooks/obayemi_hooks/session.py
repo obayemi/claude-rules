@@ -28,7 +28,7 @@ class Session:
         return progress.unreviewed(self.uses, self.state.changing_commands(), self.hook.cwd)
 
     def runs_shipped_workflow(self) -> bool:
-        script, name = self.hook.workflow_script, self.hook.workflow_name
-        if name.startswith(f"{progress.PLUGIN}:"):
-            return True
-        return script is not None and script.resolve().parent == self.workflows.resolve()
+        script = self.hook.workflow_script
+        return self.hook.workflow_name.startswith(f"{progress.PLUGIN}:") or (
+            script is not None and script.resolve().parent == self.workflows.resolve()
+        )

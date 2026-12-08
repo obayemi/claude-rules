@@ -28,6 +28,18 @@ def safe_id(value: object) -> str | None:
     return value if isinstance(value, str) and SAFE_ID.fullmatch(value) else None
 
 
+def text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def optional_path(value: object) -> Path | None:
+    return Path(value) if isinstance(value, str) else None
+
+
+def mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 def parse_event(value: object) -> HookEvent | None:
     return next((event for event in HookEvent if event == value), None)
 
@@ -48,26 +60,21 @@ class HookInput:
 
     @classmethod
     def parse(cls, payload: Mapping[str, Any]) -> "HookInput":
-        tool_input = payload.get("tool_input")
-        tool_input = tool_input if isinstance(tool_input, dict) else {}
-        command = tool_input.get("command")
-        script = tool_input.get("scriptPath")
-        name = tool_input.get("name")
-        transcript = payload.get("transcript_path")
+        tool_input = mapping(payload.get("tool_input"))
         session_id = safe_id(payload.get("session_id"))
         tool_use_id = safe_id(payload.get("tool_use_id"))
         return cls(
             event=parse_event(payload.get("hook_event_name")),
             session_id=None if session_id is None else SessionId(session_id),
             cwd=Path(payload.get("cwd") or "."),
-            transcript=Path(transcript) if isinstance(transcript, str) else None,
+            transcript=optional_path(payload.get("transcript_path")),
             tool_name=str(payload.get("tool_name", "")),
             tool_use_id=None if tool_use_id is None else ToolUseId(tool_use_id),
-            command=command if isinstance(command, str) else "",
+            command=text(tool_input.get("command")),
             in_subagent=bool(payload.get("agent_id")),
             stop_hook_active=payload.get("stop_hook_active") is True,
-            workflow_script=Path(script) if isinstance(script, str) else None,
-            workflow_name=name if isinstance(name, str) else "",
+            workflow_script=optional_path(tool_input.get("scriptPath")),
+            workflow_name=text(tool_input.get("name")),
         )
 
 

@@ -44,6 +44,17 @@ class HookInputTest(unittest.TestCase):
         self.assertIsNone(hook.transcript)
         self.assertFalse(hook.stop_hook_active)
 
+    def test_ignores_non_string_fields(self) -> None:
+        hook = HookInput.parse(
+            {
+                "transcript_path": 3,
+                "tool_input": {"command": 1, "name": 2, "scriptPath": 4},
+            }
+        )
+
+        self.assertEqual((hook.command, hook.workflow_name), ("", ""))
+        self.assertEqual((hook.workflow_script, hook.transcript), (None, None))
+
     def test_flags_events_from_subagents(self) -> None:
         self.assertTrue(HookInput.parse({"agent_id": "agent-1"}).in_subagent)
 
