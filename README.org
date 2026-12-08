@@ -1,29 +1,39 @@
 #+title: obayemi's claude rules
 
-Rules for Claude Code, one markdown file per rule at the root of the
-repository. Claude Code loads every =.md= file under =~/.claude/rules=,
-which is why this readme is not markdown.
+A Claude Code plugin, and the marketplace that publishes it, carrying:
+
+- always-on rules under =rules/=, injected into every session by a
+  =SessionStart= hook, since a plugin cannot install memory files
+- skills under =skills/=, loaded when their moment comes
+
+The hooks run =python3= (3.11 or later), which has to be on the =PATH=
+unless the plugin is installed through Home Manager.
 
 * Rules
 
 - =challenge= :: question my assumptions and designs before agreeing
 - =comments= :: write documentation comments only, never narrate code
-- =commit= :: commit each feature on its own with a conventional summary
 - =quality= :: run the linter and the formatter, tolerate no warning
-- =review-and-refinement= :: follow every development with a review
-  and refinement workflow
 - =scripts= :: keep scratch scripts out of the repo, run costly analysis
   in subagents
+- =skills= :: invoke each skill of the plugin at its moment
 - =testing= :: test first, at the lowest level that proves the behaviour
 - =understanding= :: restate the request and confirm it before acting
-- =vcs= :: prefer jujutsu, describe changes before working on them
+
+* Skills
+
+- =commit= :: commit each feature on its own with a conventional summary
+- =review-and-refine= :: follow every development with a review and
+  refinement workflow
+- =vcs-worktree= :: prefer jujutsu, and develop each feature in its own
+  worktree and bookmark
 - =workflows= :: split work across agents only along real boundaries
-- =worktree= :: develop each feature in its own worktree and bookmark
 
-* Clone in place
+* Marketplace
 
-#+begin_src sh
-jj git clone https://github.com/obayemi/claude-rules ~/.claude/rules
+#+begin_src text
+/plugin marketplace add obayemi/claude-rules
+/plugin install obayemi-rules@obayemi-rules
 #+end_src
 
 * Home Manager
@@ -47,21 +57,18 @@ nixpkgs.overlays = [ inputs.claude-rules.overlays.default ];
 home-manager.sharedModules = [ inputs.claude-rules.homeManagerModules.default ];
 #+end_src
 
-Then enable it in a home configuration:
+Then enable it, next to Claude Code, in a home configuration:
 
 #+begin_src nix
-programs.obayemi-claude-rules = {
-  enable = true;
-  # every rule by default, or a subset:
-  # rules = [ "testing" "vcs" ];
-};
+programs.claude-code.enable = true;
+programs.obayemi-claude-rules.enable = true;
 #+end_src
 
+The module installs the plugin through =programs.claude-code.plugins=.
 The overlay provides =pkgs.obayemi-claude-rules=. Without it the module
 builds the package itself.
 
-Do not combine both methods on one machine: Home Manager would conflict
-with the files of the clone.
+Do not combine both methods on one machine: the hooks would run twice.
 
 * Development
 
@@ -70,4 +77,9 @@ nix flake check path:.
 nix fmt -- flake.nix nix/*.nix
 nix run nixpkgs#statix -- check .
 nix run nixpkgs#deadnix -- --fail .
+nix develop path:. -c ruff format .
+nix develop path:. -c ruff check .
+nix develop path:. -c mypy
+nix develop path:. -c python3 -m unittest discover -s tests -t .
+claude plugin validate . --strict
 #+end_src

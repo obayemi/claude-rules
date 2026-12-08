@@ -1,0 +1,8 @@
+{
+  "description": "Inject the always-on rules of obayemi-claude-rules",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/run" }] }
+    ]
+  }
+}

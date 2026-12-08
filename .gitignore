@@ -1,2 +1,4 @@
 /result*
 /.worktree
+__pycache__/
+/.coverage

@@ -1,0 +1,32 @@
+"""Always-on rules injected into every session."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+CONTEXT_LIMIT = 10_000
+"""Characters Claude Code accepts in a hook's additional context."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    name: str
+    text: str
+
+
+class ContextTooLargeError(ValueError):
+    def __init__(self, size: int) -> None:
+        super().__init__(f"rules take {size} characters, over the {CONTEXT_LIMIT} limit")
+
+
+def load_rules(directory: Path) -> list[Rule]:
+    return [Rule(path.stem, path.read_text()) for path in sorted(directory.glob("*.md"))]
+
+
+def build_context(rules: Iterable[Rule]) -> str:
+    """Wrap the rules, ordered by name, in a tag naming the plugin."""
+    body = "\n".join(rule.text for rule in sorted(rules, key=lambda rule: rule.name))
+    context = f"<obayemi-rules>\n{body}\n</obayemi-rules>\n"
+    if len(context) > CONTEXT_LIMIT:
+        raise ContextTooLargeError(len(context))
+    return context

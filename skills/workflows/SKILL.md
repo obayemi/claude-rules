@@ -1,3 +1,8 @@
+---
+name: workflows
+description: Use before spawning a Workflow or several parallel agents, to decide whether the split pays off and how to shape, staff and phase it.
+---
+
 # Workflows
 
 When to spawn one:

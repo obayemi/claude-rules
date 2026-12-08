@@ -1,0 +1,12 @@
+{
+  "name": "obayemi-rules",
+  "description": "obayemi's rules for Claude Code",
+  "owner": { "name": "obayemi" },
+  "plugins": [
+    {
+      "name": "obayemi-rules",
+      "source": "./",
+      "description": "Always-on rules, skills for version control, commits, workflows and review, and hooks enforcing them"
+    }
+  ]
+}

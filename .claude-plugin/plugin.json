@@ -1,0 +1,7 @@
+{
+  "name": "obayemi-rules",
+  "version": "0.1.0",
+  "description": "obayemi's rules for Claude Code: always-on rules, skills for version control, commits, workflows and review, and hooks enforcing them",
+  "author": { "name": "obayemi" },
+  "repository": "https://github.com/obayemi/claude-rules"
+}

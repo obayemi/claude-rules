@@ -1,3 +1,8 @@
+---
+name: review-and-refine
+description: Use after every change to files, however small, before running the quality tools, before committing and before ending the turn, to review and refine the produced code with a workflow.
+---
+
 # Review and refinement
 
 Every single development is followed by a review and refinement pass before

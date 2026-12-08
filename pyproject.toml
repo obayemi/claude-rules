@@ -1,0 +1,29 @@
+[project]
+name = "obayemi-claude-rules-hooks"
+version = "0"
+requires-python = ">=3.11"
+
+[tool.ruff]
+src = ["hooks", "tests"]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["CPY", "D", "COM812", "PT009", "PT027", "S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "INP001"]
+
+[tool.mypy]
+strict = true
+mypy_path = "hooks"
+files = ["hooks", "tests"]
+
+[tool.coverage.run]
+source = ["hooks/obayemi_hooks"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
