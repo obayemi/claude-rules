@@ -13,7 +13,7 @@ REMINDER = (
     f"{PLUGIN}: invoke `{Skill.REVIEW}` after changing files and before "
     f"committing or ending the turn, `{Skill.COMMIT}` before committing, "
     f"`{Skill.VCS_WORKTREE}` before version control, `{Skill.WORKFLOWS}` "
-    "before spawning a workflow."
+    "before writing a workflow."
 )
 
 
