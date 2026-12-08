@@ -4,6 +4,22 @@ Rules for Claude Code, one markdown file per rule at the root of the
 repository. Claude Code loads every =.md= file under =~/.claude/rules=,
 which is why this readme is not markdown.
 
+* Rules
+
+- =challenge= :: question my assumptions and designs before agreeing
+- =comments= :: write documentation comments only, never narrate code
+- =commit= :: commit each feature on its own with a conventional summary
+- =quality= :: run the linter and the formatter, tolerate no warning
+- =review-and-refinement= :: follow every development with a review
+  and refinement workflow
+- =scripts= :: keep scratch scripts out of the repo, run costly analysis
+  in subagents
+- =testing= :: test first, at the lowest level that proves the behaviour
+- =understanding= :: restate the request and confirm it before acting
+- =vcs= :: prefer jujutsu, describe changes before working on them
+- =workflows= :: split work across agents only along real boundaries
+- =worktree= :: develop each feature in its own worktree and bookmark
+
 * Clone in place
 
 #+begin_src sh
