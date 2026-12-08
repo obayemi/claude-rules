@@ -48,14 +48,11 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          tools = import ./nix/tools.nix pkgs;
         in
         {
           default = pkgs.mkShell {
-            packages = [
-              (pkgs.python3.withPackages (ps: [ ps.coverage ]))
-              pkgs.ruff
-              pkgs.mypy
-            ];
+            packages = [ tools.python ] ++ tools.linters;
             env.PYTHONPATH = "hooks";
           };
         }

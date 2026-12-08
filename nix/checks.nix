@@ -26,18 +26,14 @@ let
       ];
     }).activationPackage;
 
-  python = pkgs.python3.withPackages (ps: [ ps.coverage ]);
+  tools = import ./tools.nix pkgs;
   source = pkgs.lib.fileset.toSource {
     root = ../.;
-    fileset = pkgs.lib.fileset.intersection (pkgs.lib.fileset.unions [
-      ../.claude-plugin
-      ../rules
-      ../skills
-      ../hooks
+    fileset = import ./fileset.nix { inherit (pkgs) lib; } [
       ../tests
       ../pyproject.toml
       ../README.org
-    ]) (pkgs.lib.fileset.fileFilter (file: !file.hasExt "pyc") ../.);
+    ];
   };
 in
 {
@@ -48,19 +44,21 @@ in
     touch $out
   '';
 
-  readme-lists-every-rule = pkgs.runCommand "obayemi-claude-rules-readme" { } ''
-    for path in ${source}/rules/*.md ${source}/skills/*/; do
-      name=$(basename $path .md)
-      grep -q "^- =$name= :: " ${source}/README.org || { echo "README.org misses $name"; exit 1; }
-    done
-    touch $out
-  '';
+  readme-lists-every-rule-and-skill =
+    pkgs.runCommand "obayemi-claude-rules-readme-rules-and-skills" { }
+      ''
+        for path in ${source}/rules/*.md ${source}/skills/*/; do
+          name=$(basename $path .md)
+          grep -q "^- =$name= :: " ${source}/README.org || { echo "README.org misses $name"; exit 1; }
+        done
+        touch $out
+      '';
 
   hooks-tests =
     pkgs.runCommand "obayemi-claude-rules-hooks-tests"
       {
         nativeBuildInputs = [
-          python
+          tools.python
           pkgs.git
         ];
       }
@@ -76,10 +74,7 @@ in
   hooks-lint =
     pkgs.runCommand "obayemi-claude-rules-hooks-lint"
       {
-        nativeBuildInputs = [
-          pkgs.ruff
-          pkgs.mypy
-        ];
+        nativeBuildInputs = tools.linters;
       }
       ''
         cd ${source}
