@@ -33,8 +33,11 @@ def before_bash(kind: CommandKind, uses: Sequence[ToolUse], *, unreviewed: bool)
     return None
 
 
-def before_workflow(uses: Sequence[ToolUse]) -> Deny | None:
-    return None if invoked(Skill.WORKFLOWS, uses) else require(Skill.WORKFLOWS, "a workflow")
+def before_workflow(uses: Sequence[ToolUse], *, shipped: bool) -> Deny | None:
+    """Let the workflows shipped by the plugin run, they are designed already."""
+    if shipped or invoked(Skill.WORKFLOWS, uses):
+        return None
+    return require(Skill.WORKFLOWS, "a workflow")
 
 
 def at_stop(*, unreviewed: bool, stop_hook_active: bool) -> Deny | None:

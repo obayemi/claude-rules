@@ -52,7 +52,11 @@
         in
         {
           default = pkgs.mkShell {
-            packages = [ tools.python ] ++ tools.linters;
+            packages = [
+              tools.python
+              tools.nodejs
+            ]
+            ++ tools.linters;
             env.PYTHONPATH = "hooks";
           };
         }

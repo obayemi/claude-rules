@@ -47,6 +47,15 @@ class HookInputTest(unittest.TestCase):
     def test_flags_events_from_subagents(self) -> None:
         self.assertTrue(HookInput.parse({"agent_id": "agent-1"}).in_subagent)
 
+    def test_reads_the_workflow_a_tool_call_runs(self) -> None:
+        by_path = HookInput.parse({"tool_input": {"scriptPath": "/p/workflows/a.js"}})
+        by_name = HookInput.parse({"tool_input": {"name": "plugin:a"}})
+
+        self.assertEqual(
+            (by_path.workflow_script, by_path.workflow_name), (Path("/p/workflows/a.js"), "")
+        )
+        self.assertEqual((by_name.workflow_script, by_name.workflow_name), (None, "plugin:a"))
+
 
 if __name__ == "__main__":
     unittest.main()

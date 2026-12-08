@@ -25,14 +25,14 @@ def handle(payload: Mapping[str, Any], plugin_root: Path, state_root: Path) -> O
         case HookEvent.UserPromptSubmit:
             return additional_context(hook.event, REMINDER)
         case _:
-            return handle_session(hook, state_root)
+            return handle_session(hook, plugin_root, state_root)
 
 
-def handle_session(hook: HookInput, state_root: Path) -> Output | None:
+def handle_session(hook: HookInput, plugin_root: Path, state_root: Path) -> Output | None:
     """Answer the events that need the state of the session they belong to."""
     if hook.session_id is None:
         return None
-    session = Session(hook, SessionState(state_root / hook.session_id))
+    session = Session(hook, SessionState(state_root / hook.session_id), plugin_root / "workflows")
     match hook.event:
         case HookEvent.PreToolUse:
             return gates.before_tool(session)

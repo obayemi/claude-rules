@@ -6,6 +6,7 @@ A Claude Code plugin, and the marketplace that publishes it, carrying:
   =SessionStart= hook, since a plugin cannot install memory files
 - skills under =skills/=, loaded when their moment comes
 - hooks under =hooks/= making sure the skills are used
+- workflows under =workflows/=, run by the skills
 
 * Hooks
 
@@ -14,7 +15,8 @@ A Claude Code plugin, and the marketplace that publishes it, carrying:
 - commit (=git commit=, =jj commit=, =jj ci=, =jj new=,
   =jj split=) :: refused until =commit= is loaded and every file
   change made since the last =review-and-refine= is reviewed
-- =Workflow= tool :: refused until =workflows= is loaded
+- =Workflow= tool :: refused until =workflows= is loaded, except for the
+  workflows this plugin ships
 - end of a turn :: kept going once when files changed since the last
   =review-and-refine=
 
@@ -40,11 +42,17 @@ unless the plugin is installed through Home Manager.
 * Skills
 
 - =commit= :: commit each feature on its own with a conventional summary
-- =review-and-refine= :: follow every development with a review and
-  refinement workflow
+- =review-and-refine= :: follow every development with the =review-pass=
+  workflow
 - =vcs-worktree= :: prefer jujutsu, and develop each feature in its own
   worktree and bookmark
 - =workflows= :: split work across agents only along real boundaries
+
+* Workflows
+
+- =review-pass= :: review a change along each refinement goal, plan the
+  full list of refinement tasks once, then spawn all of them together,
+  each in its own worktree, so the task count never grows during the run
 
 * Migration
 
@@ -106,5 +114,7 @@ nix develop path:. -c ruff format .
 nix develop path:. -c ruff check .
 nix develop path:. -c mypy
 nix develop path:. -c sh -c 'coverage run -m unittest discover -s tests -t . && coverage report'
+nix develop path:. -c node --test 'tests/**/*.test.mjs'
+nix build path:.#checks.x86_64-linux.workflow-lint
 claude plugin validate . --strict
 #+end_src

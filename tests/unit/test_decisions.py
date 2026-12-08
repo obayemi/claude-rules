@@ -44,10 +44,13 @@ class BeforeBashTest(unittest.TestCase):
 
 class BeforeWorkflowTest(unittest.TestCase):
     def test_workflows_need_the_workflows_skill(self) -> None:
-        denied = before_workflow([])
+        denied = before_workflow([], shipped=False)
         assert denied is not None
         self.assertIn("`workflows`", denied.reason)
-        self.assertIsNone(before_workflow(loaded(Skill.WORKFLOWS)))
+        self.assertIsNone(before_workflow(loaded(Skill.WORKFLOWS), shipped=False))
+
+    def test_workflows_shipped_by_the_plugin_need_no_skill(self) -> None:
+        self.assertIsNone(before_workflow([], shipped=True))
 
 
 class AtStopTest(unittest.TestCase):

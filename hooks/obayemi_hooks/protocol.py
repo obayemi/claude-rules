@@ -43,11 +43,16 @@ class HookInput:
     command: str
     in_subagent: bool
     stop_hook_active: bool
+    workflow_script: Path | None
+    workflow_name: str
 
     @classmethod
     def parse(cls, payload: Mapping[str, Any]) -> "HookInput":
         tool_input = payload.get("tool_input")
-        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        tool_input = tool_input if isinstance(tool_input, dict) else {}
+        command = tool_input.get("command")
+        script = tool_input.get("scriptPath")
+        name = tool_input.get("name")
         transcript = payload.get("transcript_path")
         session_id = safe_id(payload.get("session_id"))
         tool_use_id = safe_id(payload.get("tool_use_id"))
@@ -61,6 +66,8 @@ class HookInput:
             command=command if isinstance(command, str) else "",
             in_subagent=bool(payload.get("agent_id")),
             stop_hook_active=payload.get("stop_hook_active") is True,
+            workflow_script=Path(script) if isinstance(script, str) else None,
+            workflow_name=name if isinstance(name, str) else "",
         )
 
 

@@ -76,6 +76,26 @@ class GatesTest(unittest.TestCase):
 
         self.assertIn("`workflows`", self.denial(output))
 
+    def test_the_shipped_review_workflow_runs_without_the_workflows_skill(self) -> None:
+        for tool_input in [
+            {"scriptPath": str(PLUGIN_ROOT / "workflows" / "review-pass.js")},
+            {"name": "obayemi-rules:review-pass"},
+        ]:
+            with self.subTest(tool_input=tool_input):
+                output = self.hook(
+                    "PreToolUse", tool_name="Workflow", tool_use_id="w1", tool_input=tool_input
+                )
+
+                self.assertIsNone(output)
+
+    def test_other_scripts_still_wait_for_the_workflows_skill(self) -> None:
+        tool_input = {"scriptPath": str(self.repo / "workflows" / "review-pass.js")}
+        output = self.hook(
+            "PreToolUse", tool_name="Workflow", tool_use_id="w1", tool_input=tool_input
+        )
+
+        self.assertIn("`workflows`", self.denial(output))
+
     def test_a_turn_without_changes_ends(self) -> None:
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
 

@@ -33,6 +33,7 @@ let
       ../tests
       ../pyproject.toml
       ../README.org
+      ../biome.json
     ];
   };
 in
@@ -44,11 +45,11 @@ in
     touch $out
   '';
 
-  readme-lists-every-rule-and-skill =
-    pkgs.runCommand "obayemi-claude-rules-readme-rules-and-skills" { }
+  readme-lists-every-component =
+    pkgs.runCommand "obayemi-claude-rules-readme-components" { }
       ''
-        for path in ${source}/rules/*.md ${source}/skills/*/; do
-          name=$(basename $path .md)
+        for path in ${source}/rules/*.md ${source}/skills/*/ ${source}/workflows/*.js; do
+          name=$(basename $(basename $path .md) .js)
           grep -q "^- =$name= :: " ${source}/README.org || { echo "README.org misses $name"; exit 1; }
         done
         touch $out
@@ -81,6 +82,31 @@ in
         ruff check --no-cache .
         ruff format --no-cache --check .
         mypy --cache-dir $TMPDIR/mypy
+        touch $out
+      '';
+
+  workflow-tests =
+    pkgs.runCommand "obayemi-claude-rules-workflow-tests"
+      {
+        nativeBuildInputs = [ tools.nodejs ];
+      }
+      ''
+        cd ${source}
+        node --test 'tests/**/*.test.mjs'
+        touch $out
+      '';
+
+  workflow-lint =
+    pkgs.runCommand "obayemi-claude-rules-workflow-lint"
+      {
+        nativeBuildInputs = [ pkgs.biome ];
+      }
+      ''
+        cp -r ${source} src && chmod -R u+w src && cd src
+        for script in workflows/*.js; do
+          sed -i 's/^return await review();$/await review();/' $script
+        done
+        biome ci .
         touch $out
       '';
 }

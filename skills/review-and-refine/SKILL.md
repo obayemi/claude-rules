@@ -1,64 +1,57 @@
 ---
 name: review-and-refine
-description: Use after every change to files, however small, before running the quality tools, before committing and before ending the turn, to review and refine the produced code with a workflow.
+description: Use after every change to files, however small, before running the quality tools, before committing and before ending the turn, to review and refine the produced code with the review-pass workflow.
 ---
 
 # Review and refinement
 
 Every single development is followed by a review and refinement pass before
-it counts as done, however small the change was.
+it counts as done, however small the change was. The pass belongs to the
+development, it is not an optional follow up, and it runs before the
+quality tools and before the commit of the feature.
 
-The pass reads the produced code together with the code it touches or
-relates to, then refactors towards these goals:
+Run it with the `review-pass` workflow this plugin ships, never inline in
+the session that wrote the code and never as a hand-written workflow:
 
-- reduce reading complexity, so the next reader follows the code without
-  backtracking
-- reduce line count for the same behaviour, never by sacrificing clarity
-- remove every duplication that has no extremely valid structural reason
-- make each block, branch and function simpler and shorter
-- make full use of the type system, so invalid states are unrepresentable
-  and intent is carried by types rather than by convention or comments
-- improve modularity, splitting code into modules until the main code reads
-  as a summary of what happens
-- replace custom code by a library whenever one does the job, or extract a
-  standalone domain into its own library under `vendor/` in the repo
-- leave no dead code behind, and no feature rendered useless by a new one:
-  what the change superseded is deleted by the change itself
-- bring the docs and the examples of everything the change touched back up
-  to date, so nothing documents a behaviour that no longer exists
+- call the Workflow tool with `scriptPath` set to
+  `${CLAUDE_PLUGIN_ROOT}/workflows/review-pass.js`
+- pass `args` as an object holding:
+  - `repo`: absolute path of the working copy holding the change
+  - `vcs`: `jj` or `git`
+  - `range`: the revset or git range selecting the change to review
+  - `target`: the change or branch the refinements land on, a new change
+    on top of the feature, so refinements stay separate from it
+  - `checks`: the shell command running the formatter, the linters, the
+    type checker and the tests of the repository
+  - `summary`: optionally, one sentence on what the change does
 
-The pass belongs to the development, it is not an optional follow up, and
-it runs before the quality tools and before the commit of the feature.
+What the workflow guarantees:
 
-Run the whole pass as a workflow, never inline in the session that wrote
-the code:
+- one read-only analysis agent per refinement goal, all started together
+- a single planning step fixes the full list of refinement tasks before
+  any of them starts, merging the tasks that share a file, and logs its
+  size: the task count never grows after it
+- every task is spawned at once, each in its own worktree, so the whole
+  list shows in `/workflows` from the start, queued past the concurrency
+  limit
+- each task builds its unit test net before refactoring, re-runs the tests
+  it touched and the checks, and reports what it skipped and why
+- one integration step lands every finished task as its own change on the
+  target and runs the checks
 
-- analysis phase: one agent per goal above, each reading the produced code
-  and the code around it and reporting the refinements it finds, with the
-  file, the goal it serves and why it is worth doing
-- analysis agents only read, so the analysis stays independent from the
-  context that produced the code
-- an empty report is a valid result, never invent refinements to fill it
-- refinement phase: one agent per independent refinement, starting as soon
-  as the analysis that found it lands, phased so that refinements touching
-  the same module run in sequence
-- no refactor without a unit test net: before touching anything, the agent
-  checks that every unit it is about to rewrite is covered by unit tests,
-  and writes the missing ones first, against the current behaviour
-- those tests are seen passing before the refactor starts, so they pin the
-  behaviour the refactor has to preserve, and they stay after it
-- every refinement agent re-runs the tests covering what it touched: a
-  refactor that changes behaviour is a bug
-- commit refinements as their own change, separate from the feature
-- when a refinement is deliberately skipped, say which one and why
+After the run:
+
+- report the rejected findings, the skipped refinements and the unfinished
+  tasks, each with its reason, never drop one silently
+- findings that surfaced during the refinements are not acted on: list
+  them, a further pass is a new run of the workflow the user asks for
 
 Enforcement:
 
-- installing this plugin is the explicit opt-in to run this pass as a
-  workflow, load the `workflows` skill before writing it
-- run the formatter before invoking this skill, and have every refinement
-  agent leave its code formatted, so the quality tools that follow change
-  no file
+- installing this plugin is the explicit opt-in to run this workflow, it
+  needs no `workflows` skill since its design is fixed
+- run the formatter before invoking this skill, so the quality tools that
+  follow change no file
 - any file change made after this skill is invoked counts as unreviewed:
   the plugin hooks refuse the next commit until the skill is invoked again,
   and keep the turn going once to run it

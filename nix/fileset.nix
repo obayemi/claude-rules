@@ -6,6 +6,7 @@ lib.fileset.intersection (lib.fileset.unions (
     ../rules
     ../skills
     ../hooks
+    ../workflows
   ]
   ++ extra
 )) (lib.fileset.fileFilter (file: !file.hasExt "pyc") ../.)

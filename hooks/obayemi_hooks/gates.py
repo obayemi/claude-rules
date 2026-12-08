@@ -22,7 +22,7 @@ def before_bash(session: Session) -> Output | None:
 
 
 def before_workflow(session: Session) -> Output | None:
-    if decision := decisions.before_workflow(session.uses):
+    if decision := decisions.before_workflow(session.uses, shipped=session.runs_shipped_workflow()):
         return deny_tool(decision.reason)
     return None
 
